@@ -338,6 +338,17 @@ fn binary(
     }
 }
 
+// A side of length 1 is broadcast over the output, and its validity has to be
+// broadcast with it.
+fn broadcast_validity(validity: Option<&Bitmap>, out_len: usize) -> Option<Bitmap> {
+    match validity {
+        Some(v) if v.len() == 1 && out_len != 1 => {
+            Some(Bitmap::new_with_value(v.get_bit(0), out_len))
+        },
+        v => v.cloned(),
+    }
+}
+
 fn array_set_operation(
     a: &ListArray<i64>,
     b: &ListArray<i64>,
@@ -351,7 +362,11 @@ fn array_set_operation(
     assert_eq!(values_a.dtype(), values_b.dtype());
 
     let dtype = values_b.dtype();
-    let validity = combine_validities_and(a.validity(), b.validity());
+    let out_len = std::cmp::max(a.len(), b.len());
+    let validity = combine_validities_and(
+        broadcast_validity(a.validity(), out_len).as_ref(),
+        broadcast_validity(b.validity(), out_len).as_ref(),
+    );
 
     match dtype {
         ArrowDataType::Utf8View => {

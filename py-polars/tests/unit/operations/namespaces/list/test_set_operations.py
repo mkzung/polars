@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 import polars as pl
 from polars.testing import assert_frame_equal
 
@@ -248,3 +250,18 @@ def test_broadcast_sliced() -> None:
     expected = pl.DataFrame({"a": [[2], [3, 4]]})
 
     assert_frame_equal(out, expected)
+
+
+@pytest.mark.parametrize(
+    "op",
+    ["set_union", "set_intersection", "set_difference", "set_symmetric_difference"],
+)
+def test_broadcast_null_operand(op: str) -> None:
+    df = pl.DataFrame({"a": [[1], [2], [3]]})
+    null = pl.lit(None, dtype=pl.List(pl.Int64))
+    expected = pl.DataFrame({"a": [None, None, None]}, schema={"a": pl.List(pl.Int64)})
+
+    assert_frame_equal(df.select(getattr(pl.col("a").list, op)(null)), expected)
+    assert_frame_equal(
+        df.select(getattr(null.list, op)(pl.col("a")).alias("a")), expected
+    )
