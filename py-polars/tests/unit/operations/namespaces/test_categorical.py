@@ -10,6 +10,8 @@ from polars.exceptions import ComputeError, SchemaError
 from polars.testing import assert_frame_equal, assert_series_equal
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from polars._typing import PolarsDataType
 
 
@@ -294,3 +296,19 @@ def test_cat_to_from_physical(cat_kind: str) -> None:
 
     with pytest.raises(SchemaError):
         pl.Series(cats + [4], dtype=pl.UInt16).cat.to(dtype)
+
+
+@pytest.mark.parametrize(
+    "expr",
+    [
+        lambda c: c.cat.len_bytes(),
+        lambda c: c.cat.len_chars(),
+        lambda c: c.cat.starts_with("a"),
+        lambda c: c.cat.ends_with("a"),
+        lambda c: c.cat.slice(0),
+    ],
+)
+def test_cat_on_non_categorical(expr: Callable[[pl.Expr], pl.Expr]) -> None:
+    df = pl.DataFrame({"a": ["x", "yy"]})
+    with pytest.raises(SchemaError):
+        df.select(expr(pl.col("a")))

@@ -37,16 +37,16 @@ fn get_categories(s: &Column) -> PolarsResult<Column> {
 
 // Determine mapping between categories and underlying physical. For local, this is just 0..n.
 // For global, this is the global indexes.
-fn _get_cat_phys_map(col: &Column) -> (StringChunked, Series) {
-    let mapping = col.dtype().cat_mapping().unwrap();
+fn _get_cat_phys_map(col: &Column) -> PolarsResult<(StringChunked, Series)> {
+    let mapping = col.dtype().cat_mapping()?;
     let cats =
         unsafe { StringChunked::from_chunks(col.name().clone(), vec![mapping.to_arrow(true)]) };
     let mut phys = col.to_physical_repr();
     if phys.dtype() != &IDX_DTYPE {
-        phys = phys.cast(&IDX_DTYPE).unwrap();
+        phys = phys.cast(&IDX_DTYPE)?;
     }
     let phys = phys.as_materialized_series().clone();
-    (cats, phys)
+    Ok((cats, phys))
 }
 
 /// Fast path: apply a string function to the categories of a categorical column and broadcast the
@@ -56,7 +56,7 @@ where
     F: FnMut(StringChunked) -> ChunkedArray<T>,
     T: PolarsPhysicalType<HasViews = FalseT, IsStruct = FalseT, IsNested = FalseT>,
 {
-    let (categories, phys) = _get_cat_phys_map(c);
+    let (categories, phys) = _get_cat_phys_map(c)?;
     let result = op(categories);
     // SAFETY: physical idx array is valid.
     let out = unsafe { result.take_unchecked(phys.idx().unwrap()) };
@@ -86,7 +86,7 @@ fn ends_with(c: &Column, suffix: &str) -> PolarsResult<Column> {
 #[cfg(feature = "strings")]
 fn slice(c: &Column, offset: i64, length: Option<usize>) -> PolarsResult<Column> {
     let length = length.unwrap_or(usize::MAX) as u64;
-    let (categories, phys) = _get_cat_phys_map(c);
+    let (categories, phys) = _get_cat_phys_map(c)?;
 
     let result = unsafe {
         categories.apply_views(|view, val| {
