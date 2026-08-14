@@ -118,6 +118,12 @@ def test_quantile(fruits_cars: pl.DataFrame) -> None:
     assert fruits_cars.select(pl.col("A").quantile(0.24, "linear"))["A"][0] == 1.96
 
 
+def test_quantile_date_all_null() -> None:
+    s = pl.Series("x", [], dtype=pl.Date)
+    assert s.quantile(0.5) is None
+    assert pl.Series("x", [None], dtype=pl.Date).quantile(0.5) is None
+
+
 def test_count() -> None:
     lf = pl.LazyFrame(
         {
